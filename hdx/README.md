@@ -1,0 +1,48 @@
+# HDXRemote — HDXWILL 원격지원 프로그램 (RustDesk 기반)
+
+이 저장소는 [RustDesk](https://github.com/rustdesk/rustdesk) 1.5.4 를 (주)HDXWILL 이 수정한 것입니다.
+원본과 같은 **GNU AGPL-3.0** ([`../LICENCE`](../LICENCE)) 으로 배포합니다.
+RustDesk 는 Purslane Tech Pte. Ltd. 의 저작물이며, "RustDesk" 이름과 로고는 해당 회사의 상표입니다.
+HDXRemote 는 RustDesk 공식 제품이 아닙니다.
+
+| 배포 파일 | 설명 |
+|------|------|
+| `HDXRemote.exe` | 지원하는 쪽(사내). 다른 PC 에 접속하려면 사내 계정 로그인 필요 |
+| `HDXRemote_QS.exe` | 지원받는 쪽. 실행하면 ID·일회용 비밀번호만 표시(수신 전용) |
+
+각 배포 버전의 소스는 같은 이름의 git 태그(`hdxremote-*`)로 찾을 수 있습니다.
+
+## 원본(RustDesk 1.5.4) 대비 수정 사항
+
+수정 위치마다 `[HDXRemote]` 주석이 있습니다: `git grep -n "HDXRemote" -- src flutter`
+전체 차이: `git diff 1.5.4 -- . ':!hdx'`
+
+| 날짜 | 파일 | 내용 |
+|------|------|------|
+| 2026-12-08 | `src/company.rs` (신규) | 앱 이름 HDXRemote, 사내 서버 주소·공개키·릴레이·로그인(API) 서버 고정(사용자 변경 불가), 접속 승인 비밀번호만, 일회용 비밀번호 8자리, 업데이트 확인 끔, 서버 설정 숨김, 원격 화면 기본 '창에 맞춤', 실행 파일 이름에 `_QS` 가 있으면 수신 전용 |
+| 2026-12-08 | `src/lib.rs`, `src/core_main.rs`, `src/flutter_ffi.rs` | `company` 모듈 선언·호출 (각 1~2줄) |
+| 2026-12-08 | `src/common.rs` | `read_custom_client_advanced_settings` 를 `pub(crate)` 로 |
+| 2026-12-08 | `flutter/lib/common.dart` | 메인 창에서 접속 전 계정 로그인 요구 |
+| 2026-12-08 | `flutter/lib/desktop/pages/remote_tab_page.dart` | 원격 창을 전체화면으로 열기 |
+| 2026-12-08 | `flutter/lib/models/user_model.dart` | 로그인 옵션 응답 `null` 허용 (rustdesk-api 호환) |
+| 2026-12-08 | `flutter/windows/runner/Runner.rc` | 회사·제품명 (원본 줄은 주석으로 보존, 저작권 표기 유지) |
+| 2026-12-08 | `res/icon.ico`, `res/tray-icon.ico`, `flutter/windows/runner/resources/app_icon.ico`, `flutter/assets/icon.png` | HDXWILL 아이콘 (원본 `hdx/hdx-icon-src.ico`) |
+| 2026-12-08 | `flutter/pubspec.lock` | `flutter pub get` 이 바꾼 따옴표 표기 |
+| 2026-12-08 | `hdx/` (신규) | 이 안내, 빌드 스크립트, 아이콘 원본 |
+
+서버는 수정하지 않은 [rustdesk-server](https://github.com/rustdesk/rustdesk-server) (AGPL-3.0) 와
+[rustdesk-api](https://github.com/lejianwen/rustdesk-api) (MIT) 를 사용합니다.
+
+## 빌드 (Windows x64)
+
+전제: Windows 10/11, Visual Studio 2022 Build Tools(C++ 데스크톱, Windows SDK), Git for Windows, Python 3, 7-Zip, **Windows 개발자 모드 켜기**(Flutter 플러그인 심볼릭 링크)
+
+```bash
+git clone --recurse-submodules <이 저장소> && cd <저장소>
+bash hdx/setup-toolchain.sh     # Rust 1.75, LLVM 15, Flutter 3.24.5(+RustDesk 엔진), vcpkg, flutter_rust_bridge 1.80.1 → C:\dev\rustdesk-tools
+bash hdx/build-windows.sh       # 산출: hdx/out/windows/{HDXRemote-files/, HDXRemote.exe, HDXRemote_QS.exe}
+```
+
+`HDXRemote_QS.exe` 는 `HDXRemote.exe` 와 같은 파일이며 이름의 `_QS` 로 동작이 바뀝니다.
+
+다른 서버를 쓰려면 `src/company.rs` 의 `RENDEZVOUS_SERVER`, `RELAY_SERVER`, `API_SERVER`, `RS_PUB_KEY` 를 바꾸십시오.
