@@ -127,6 +127,10 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
         );
       });
     }
+    // [HDXRemote] 원격 창은 처음부터 전체화면 (창 위치 복원 뒤에 적용). 상단 도구 막대에서 해제 가능
+    Future.delayed(const Duration(milliseconds: 500), () {
+      stateGlobal.setFullscreen(true);
+    });
   }
 
   @override

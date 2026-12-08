@@ -14,6 +14,7 @@ use hbb_common::config;
 pub const APP_NAME: &str = "HDXRemote";
 pub const RENDEZVOUS_SERVER: &str = "remote.hdxwill.com";
 pub const RELAY_SERVER: &str = "remote.hdxwill.com:21117";
+pub const API_SERVER: &str = "https://remote.hdxwill.com";
 pub const RS_PUB_KEY: &str = "6iNAUZEZip2R01tqmiK03EFhEjny3+nvrCw1+HREeh4=";
 /// 실행 파일 이름(확장자 제외)에 이 문자열이 있으면 지원받기 전용판. 대소문자 무시.
 const QUICK_SUPPORT_MARK: &str = "_qs";
@@ -33,8 +34,10 @@ pub fn apply() {
         (keys::OPTION_ENABLE_CHECK_UPDATE, "N"),
         (keys::OPTION_ALLOW_AUTO_UPDATE, "N"),
         (keys::OPTION_HIDE_SERVER_SETTINGS, "Y"),
-        // OSS 서버에는 API 서버(:21114)가 없음 → API 요청 자체를 끔 (get_api_server 가 빈 값 반환)
-        (keys::OPTION_REGISTER_DEVICE, "N"),
+        // [원본] 로그인 서버 도입 전: API 요청 자체를 끔 — 원복 시 아래 주석 해제 + API_SERVER 줄 주석 처리
+        // (keys::OPTION_REGISTER_DEVICE, "N"),
+        // [로그인] rustdesk-api (Caddy HTTPS → 호스트 21114). 로그인·주소록·접속 기록
+        (keys::OPTION_API_SERVER, API_SERVER),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), serde_json::Value::from(v)))
@@ -43,6 +46,22 @@ pub fn apply() {
     let (display, local, settings, builtin) = key_maps();
     crate::common::read_custom_client_advanced_settings(
         overwrite, &display, &local, &settings, &builtin, true,
+    );
+
+    // 기본값 (사용자가 바꿀 수 있음)
+    // - view_style=adaptive: 원격 화면을 창 크기에 맞춤. 데스크톱 기본값 original 은 원격 화면이 크면
+    //   마우스를 따라 화면이 움직임(scrollauto)
+    let defaults: serde_json::Map<String, serde_json::Value> = [(keys::OPTION_VIEW_STYLE, "adaptive")]
+        .into_iter()
+        .map(|(k, v)| (k.to_owned(), serde_json::Value::from(v)))
+        .collect();
+    crate::common::read_custom_client_advanced_settings(
+        serde_json::Value::Object(defaults),
+        &display,
+        &local,
+        &settings,
+        &builtin,
+        false,
     );
 
     if is_quick_support() {

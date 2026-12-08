@@ -30,6 +30,8 @@ import 'package:window_size/window_size.dart' as window_size;
 
 import '../consts.dart';
 import 'common/widgets/overlay.dart';
+// [HDXRemote] 접속 전 로그인 요구
+import 'common/widgets/login.dart' show loginDialog;
 import 'mobile/pages/file_manager_page.dart';
 import 'mobile/pages/remote_page.dart';
 import 'mobile/pages/view_camera_page.dart';
@@ -2611,6 +2613,13 @@ connect(BuildContext context, String id,
     bool? isSharedPassword,
     String loginMethod = ''}) async {
   if (id == '') return;
+  // [HDXRemote] 메인 창에서 다른 PC 로 접속하려면 사내 계정 로그인 필요 (지원받기 _QS 는 접속 기능 자체가 없음)
+  if (isDesktop &&
+      desktopType == DesktopType.main &&
+      !gFFI.userModel.isLogin) {
+    final res = await loginDialog();
+    if (res != true || !gFFI.userModel.isLogin) return;
+  }
   if (!isDesktop || desktopType == DesktopType.main) {
     try {
       if (Get.isRegistered<IDTextEditingController>()) {

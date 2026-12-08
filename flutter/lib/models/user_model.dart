@@ -254,7 +254,10 @@ class UserModel {
     }
     for (final item in ops) {
       if (item.startsWith('common-oidc/')) {
-        return jsonDecode(item.substring('common-oidc/'.length));
+        // [원본] return jsonDecode(item.substring('common-oidc/'.length));
+        // [HDXRemote] rustdesk-api(OSS)는 OAuth 미설정 시 "common-oidc/null" 을 보냄 → 빈 목록으로
+        final v = jsonDecode(item.substring('common-oidc/'.length));
+        return v is List ? v : [];
       }
     }
     return ops
