@@ -48,6 +48,8 @@ mod trusted_devices;
 mod clipboard;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod core_main;
+// [HDXRemote] 사내 서버·설정 고정, 지원받기 전용판 판별
+pub mod company;
 mod custom_server;
 mod lang;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]

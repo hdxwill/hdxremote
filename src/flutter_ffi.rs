@@ -55,6 +55,8 @@ fn initialize(app_dir: &str, custom_client_config: &str) {
     } else {
         crate::read_custom_client(custom_client_config);
     }
+    // [HDXRemote] 사내 설정 적용 (custom client 로드 뒤 → 사내 설정 우선)
+    crate::company::apply();
     #[cfg(target_os = "android")]
     {
         // flexi_logger can't work when android_logger initialized.

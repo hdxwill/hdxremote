@@ -2537,7 +2537,8 @@ pub fn load_custom_client() {
     }
 }
 
-fn read_custom_client_advanced_settings(
+// [HDXRemote] crate::company 에서 재사용하도록 pub(crate) (원본: private fn)
+pub(crate) fn read_custom_client_advanced_settings(
     settings: serde_json::Value,
     map_display_settings: &HashMap<String, &&str>,
     map_local_settings: &HashMap<String, &&str>,

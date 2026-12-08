@@ -58,6 +58,8 @@ pub fn core_main() -> Option<CoreMainAction> {
     }
     #[cfg(not(all(target_os = "linux", feature = "drm")))]
     crate::load_custom_client();
+    // [HDXRemote] 사내 설정 적용 (custom client 로드 뒤 → 사내 설정 우선)
+    crate::company::apply();
     #[cfg(windows)]
     if !crate::platform::windows::bootstrap() {
         // return None to terminate the process
