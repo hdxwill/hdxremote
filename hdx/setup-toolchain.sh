@@ -78,6 +78,7 @@ if [ ! -x "$TOOLS/pyenv/Scripts/python.exe" ]; then
   python -m venv "$TOOLS/pyenv"
 fi
 "$TOOLS/pyenv/Scripts/python.exe" -m pip install -q -r "$REPO/libs/portable/requirements.txt"
+"$TOOLS/pyenv/Scripts/python.exe" -m pip install -q pynacl==1.5.0   # 업데이트 서명 (hdx/make-update-release.py)
 
 log "완료"
 rustc --version; "$TOOLS/LLVM/bin/clang.exe" --version | head -1; flutter --version | head -1; flutter_rust_bridge_codegen --version || true

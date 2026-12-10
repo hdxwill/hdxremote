@@ -1106,8 +1106,20 @@ pub(crate) fn release_id_from_update_url(update_url: &str) -> ResultType<String>
     };
     let segments = segments.collect::<Vec<_>>();
     let release_id = match segments.as_slice() {
-        ["rustdesk", "rustdesk", "releases", "tag", release_id] => *release_id,
-        ["rustdesk", "rustdesk", "releases", "tag", release_id, ""] => *release_id,
+        // [원본] 공식 RustDesk 릴리스만 허용 — 원복 시 아래 두 줄 주석 해제, [HDXRemote] 두 줄 주석 처리
+        // ["rustdesk", "rustdesk", "releases", "tag", release_id] => *release_id,
+        // ["rustdesk", "rustdesk", "releases", "tag", release_id, ""] => *release_id,
+        // [HDXRemote] 우리 저장소(hdxwill/hdxremote) 릴리스만 허용
+        [o, r, "releases", "tag", release_id]
+            if *o == crate::company::UPDATE_REPO_OWNER && *r == crate::company::UPDATE_REPO_NAME =>
+        {
+            *release_id
+        }
+        [o, r, "releases", "tag", release_id, ""]
+            if *o == crate::company::UPDATE_REPO_OWNER && *r == crate::company::UPDATE_REPO_NAME =>
+        {
+            *release_id
+        }
         _ => bail!(
             "Update URL is not a RustDesk release tag URL: {}",
             update_url
@@ -1137,7 +1149,12 @@ pub(crate) fn url_has_explicit_port(raw_url: &str) -> bool {
 }
 
 pub(crate) fn display_version_from_release_id(release_id: &str) -> ResultType<String> {
-    let display_version = release_id.strip_prefix('v').unwrap_or(release_id);
+    // [원본] let display_version = release_id.strip_prefix('v').unwrap_or(release_id);
+    // [HDXRemote] 태그 "hdxremote-X.Y.Z" 에서 버전만
+    let display_version = release_id
+        .strip_prefix(crate::company::UPDATE_TAG_PREFIX)
+        .unwrap_or(release_id);
+    let display_version = display_version.strip_prefix('v').unwrap_or(display_version);
     let segments = display_version.split('.').collect::<Vec<_>>();
     if segments.len() != 3
         || segments.iter().any(|segment| {
@@ -1165,7 +1182,11 @@ fn process_software_update_check_response(bytes: Bytes) -> ResultType<()> {
     let release_id = release_id_from_update_url(&response_url)?;
     let latest_release_version = display_version_from_release_id(&release_id)?;
 
-    if get_version_number(&latest_release_version) > get_version_number(crate::VERSION) {
+    // [원본] if get_version_number(&latest_release_version) > get_version_number(crate::VERSION) {
+    // [HDXRemote] RustDesk 버전(1.5.4)이 아니라 HDXRemote 자체 버전과 비교
+    if get_version_number(&latest_release_version)
+        > get_version_number(crate::company::HDX_VERSION)
+    {
         #[cfg(feature = "flutter")]
         {
             let mut m = HashMap::new();
@@ -1186,6 +1207,18 @@ fn process_software_update_check_response(bytes: Bytes) -> ResultType<()> {
 // Because the url is always `https://api.rustdesk.com/version/latest`.
 #[tokio::main(flavor = "current_thread")]
 pub async fn do_check_software_update() -> hbb_common::ResultType<()> {
+    // [HDXRemote] 공식 RustDesk 서버(api.rustdesk.com) 대신 우리 GitHub 릴리스의 latest.json 을 본다.
+    // 원복 시 아래 블록을 주석 처리하면 기존 코드가 실행된다.
+    {
+        let result = crate::company::fetch_latest_release_bytes()
+            .await
+            .and_then(process_software_update_check_response);
+        if result.is_err() {
+            clear_software_update_url();
+        }
+        return result;
+    }
+    #[allow(unreachable_code)]
     let (request, url) =
         hbb_common::version_check_request(hbb_common::VER_TYPE_RUSTDESK_CLIENT.to_string());
     let proxy_conf = Config::get_socks();

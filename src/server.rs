@@ -408,11 +408,23 @@ async fn create_relay_connection_(
     // The proxy's address family does not constrain the relay target.
     let relay_server = crate::check_port(relay_server, RELAY_PORT);
     let use_ws_proxy = Config::is_proxy() && is_ws_endpoint(&check_ws(&relay_server));
-    let mut stream = socket_client::connect_tcp(
-        socket_client::ipv4_to_ipv6(relay_server, ipv4 || use_ws_proxy),
-        CONNECT_TIMEOUT,
-    )
-    .await?;
+    // [원본] 원복 시 아래 주석 해제 + [HDXRemote] 블록 삭제
+    // let mut stream = socket_client::connect_tcp(
+    //     socket_client::ipv4_to_ipv6(relay_server, ipv4 || use_ws_proxy),
+    //     CONNECT_TIMEOUT,
+    // )
+    // .await?;
+    // [HDXRemote] 우리 중계 서버면 443 웹소켓으로 (company::connect_relay_wss)
+    let mut stream = match crate::company::connect_relay_wss(&relay_server, CONNECT_TIMEOUT).await {
+        Some(r) => r?,
+        None => {
+            socket_client::connect_tcp(
+                socket_client::ipv4_to_ipv6(relay_server, ipv4 || use_ws_proxy),
+                CONNECT_TIMEOUT,
+            )
+            .await?
+        }
+    };
     let mut msg_out = RendezvousMessage::new();
     let licence_key = crate::get_key(true).await;
     msg_out.set_request_relay(RequestRelay {

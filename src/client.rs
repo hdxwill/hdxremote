@@ -390,6 +390,10 @@ impl Client {
         debug_assert!(peer == interface.get_id());
         interface.update_direct(None);
         interface.update_received(false);
+        // [원본] 로그인 토큰을 그대로 hbbs 로 보냄 — 원복 시 아래 줄 주석 해제, [HDXRemote] 두 줄 주석 처리
+        // match Self::_start(peer, key, token, conn_type, interface.clone()).await {
+        // [HDXRemote] OSS hbbs 는 토큰·키 교환을 지원하지 않아 토큰이 있으면 접속이 시간 초과로 실패 → hbbs 에는 토큰을 보내지 않음
+        let token = crate::company::rendezvous_token(token);
         match Self::_start(peer, key, token, conn_type, interface.clone()).await {
             Err(err) => {
                 let err_str = err.to_string();
@@ -1864,12 +1868,23 @@ impl Client {
         // The proxy's address family does not constrain the relay target.
         let relay_server = check_port(relay_server, RELAY_PORT);
         let use_ws_proxy = Config::is_proxy() && is_ws_endpoint(&check_ws(&relay_server));
-        let mut conn = connect_tcp(
-            ipv4_to_ipv6(relay_server, ipv4 || use_ws_proxy),
-            CONNECT_TIMEOUT,
-        )
-        .await
-        .with_context(|| "Failed to connect to relay server")?;
+        // [원본] 원복 시 아래 주석 해제 + [HDXRemote] 블록 삭제
+        // let mut conn = connect_tcp(
+        //     ipv4_to_ipv6(relay_server, ipv4 || use_ws_proxy),
+        //     CONNECT_TIMEOUT,
+        // )
+        // .await
+        // .with_context(|| "Failed to connect to relay server")?;
+        // [HDXRemote] 우리 중계 서버면 443 웹소켓으로 (company::connect_relay_wss)
+        let mut conn = match crate::company::connect_relay_wss(&relay_server, CONNECT_TIMEOUT).await {
+            Some(r) => r.with_context(|| "Failed to connect to relay server (wss)")?,
+            None => connect_tcp(
+                ipv4_to_ipv6(relay_server, ipv4 || use_ws_proxy),
+                CONNECT_TIMEOUT,
+            )
+            .await
+            .with_context(|| "Failed to connect to relay server")?,
+        };
         let mut msg_out = RendezvousMessage::new();
         msg_out.set_request_relay(RequestRelay {
             licence_key: key.to_owned(),
@@ -2990,7 +3005,9 @@ impl LoginConfigHandler {
             config::option2bool("force-always-relay", &self.get_option("force-always-relay"))
                 || force_relay;
         self.policy_relay = self.peer_relay || Config::is_proxy();
-        self.force_relay = self.policy_relay || use_ws();
+        // [원본] self.force_relay = self.policy_relay || use_ws();
+        // [HDXRemote] 처음부터 중계 (company::ALWAYS_RELAY). peer_relay/policy_relay 는 그대로 — 피어 설정에 저장되지 않음
+        self.force_relay = self.policy_relay || use_ws() || crate::company::ALWAYS_RELAY;
         if let Some((real_id, server, key)) = &self.other_server {
             let other_server_key = self.get_option("other-server-key");
             if !other_server_key.is_empty() && key.is_empty() {

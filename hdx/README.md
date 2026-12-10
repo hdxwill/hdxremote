@@ -23,6 +23,13 @@ HDXRemote 는 RustDesk 공식 제품이 아닙니다.
 | 2026-12-08 | `src/lib.rs`, `src/core_main.rs`, `src/flutter_ffi.rs` | `company` 모듈 선언·호출 (각 1~2줄) |
 | 2026-12-08 | `src/common.rs` | `read_custom_client_advanced_settings` 를 `pub(crate)` 로 |
 | 2026-12-08 | `flutter/lib/common.dart` | 메인 창에서 접속 전 계정 로그인 요구 |
+| 2026-12-09 | `src/common.rs`, `src/updater/artifact.rs`, `src/update_metadata.rs`, `src/company.rs` | 자동 업데이트를 이 저장소 릴리스로: 확인 주소 `releases/latest/download/latest.json`, 버전 비교 `HDX_VERSION`, 서명 공개키를 HDXWILL 키로 (RustDesk 사 릴리스는 받지 않음). 서명 도구 `hdx/make-update-release.py` |
+| 2026-12-09 | `src/client.rs`, `src/company.rs` | 로그인 상태에서 접속 실패 수정: 키 교환을 지원하지 않는 OSS hbbs 로는 로그인 토큰을 보내지 않음 |
+| 2026-12-09 | `flutter/lib/desktop/pages/desktop_home_page.dart` | 실행 시 로그인 전에는 로그인 화면만 표시 (수신 전용 QS 제외) |
+| 2026-12-10 | `src/company.rs` | 트레이·설정의 "서비스 중지" 메뉴 숨김 (`hide-stop-service`) |
+| 2026-12-10 | `src/company.rs`, `src/ipc.rs`, `src/server/connection.rs` | 일회용 비밀번호를 영문 소문자 3 + 숫자 3 (예: `abc123`, l·o 제외) 으로 — 갱신 직후 `company::refresh_temporary_password()` 로 덮어씀 |
+| 2026-12-10 | `src/company.rs`, `src/client.rs`, `src/server.rs` | 중계 연결만 웹소켓 443(`wss://remote.hdxwill.com/ws/relay` → 리버스 프록시 → hbbr 21119)으로, 처음부터 중계(`RELAY_VIA_WSS`, `ALWAYS_RELAY`) — 21117 을 막거나 끊는 방화벽 대응. ID 등록은 기존 21115/21116 (OSS hbbs 는 웹소켓 등록 미지원이라 전체 웹소켓 모드는 쓰지 않음) |
+| 2026-12-09 | `res/icon.ico`, `res/tray-icon.ico`, `flutter/windows/runner/resources/app_icon.ico`, `flutter/assets/icon.png` | 아이콘을 간결한 "HR" 글자 아이콘으로 교체 (원본 `hdx/hdx-icon-hr.png`, 이전 원본 `hdx/hdx-icon-src.ico` 보존) |
 | 2026-12-08 | `flutter/lib/desktop/pages/remote_tab_page.dart` | 원격 창을 전체화면으로 열기 |
 | 2026-12-08 | `flutter/lib/models/user_model.dart` | 로그인 옵션 응답 `null` 허용 (rustdesk-api 호환) |
 | 2026-12-08 | `flutter/windows/runner/Runner.rc` | 회사·제품명 (원본 줄은 주석으로 보존, 저작권 표기 유지) |

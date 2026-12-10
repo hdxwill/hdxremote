@@ -106,9 +106,16 @@ pub(super) fn verified_update_artifact_from_release_page_url(
 ) -> ResultType<VerifiedUpdateArtifact> {
     let release_id = release_id_from_update_url(update_url)?;
     let display_version = display_version_from_release_id(&release_id)?;
-    let expected_artifact_url_prefix =
-        format!("https://github.com/rustdesk/rustdesk/releases/download/{release_id}/");
-    let metadata_url = format!("{expected_artifact_url_prefix}rustdesk-update.json");
+    // [원본] 공식 RustDesk 릴리스 — 원복 시 아래 3줄 주석 해제, [HDXRemote] 2줄 주석 처리
+    // let expected_artifact_url_prefix =
+    //     format!("https://github.com/rustdesk/rustdesk/releases/download/{release_id}/");
+    // let metadata_url = format!("{expected_artifact_url_prefix}rustdesk-update.json");
+    // [HDXRemote] 우리 릴리스(hdxwill/hdxremote)의 서명 메타데이터
+    let expected_artifact_url_prefix = crate::company::update_download_prefix(&release_id);
+    let metadata_url = format!(
+        "{expected_artifact_url_prefix}{}",
+        crate::company::UPDATE_METADATA_FILE
+    );
     let signature_url = format!("{metadata_url}.sig");
     let metadata_bytes = fetch_update_sidecar_bytes(&metadata_url)?;
     let signature_bytes = fetch_update_sidecar_bytes(&signature_url)?;
@@ -177,8 +184,11 @@ pub fn get_update_download_file_from_url(url: &str) -> Option<PathBuf> {
     let tag = segments.next()?;
     let filename = segments.next()?;
 
-    if owner != "rustdesk"
-        || repo != "rustdesk"
+    // [원본] if owner != "rustdesk"
+    //     || repo != "rustdesk"
+    // [HDXRemote] 우리 저장소 릴리스 파일만
+    if owner != crate::company::UPDATE_REPO_OWNER
+        || repo != crate::company::UPDATE_REPO_NAME
         || releases != "releases"
         || download != "download"
         || tag.is_empty()

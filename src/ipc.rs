@@ -1046,6 +1046,7 @@ async fn handle(data: Data, stream: &mut Connection) {
                     }
                 } else if name == "temporary-password" {
                     password::update_temporary_password();
+                    crate::company::refresh_temporary_password(); // [HDXRemote] 영문3+숫자3
                 } else if name == "permanent-password" {
                     if Config::is_disable_change_permanent_password() {
                         log::warn!("Changing permanent password is disabled");

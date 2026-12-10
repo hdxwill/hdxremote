@@ -24,6 +24,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:window_size/window_size.dart' as window_size;
 import '../widgets/button.dart';
+import 'package:flutter_hbb/common/widgets/login.dart' show loginDialog; // [HDXRemote]
 
 class DesktopHomePage extends StatefulWidget {
   const DesktopHomePage({Key? key}) : super(key: key);
@@ -59,15 +60,60 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   Widget build(BuildContext context) {
     super.build(context);
     final isIncomingOnly = bind.isIncomingOnly();
-    return _buildBlock(
-        child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        buildLeftPane(context),
-        if (!isIncomingOnly) const VerticalDivider(width: 1),
-        if (!isIncomingOnly) Expanded(child: buildRightPane(context)),
-      ],
-    ));
+    // [원본] 로그인 여부와 관계없이 홈 화면 표시 — 원복 시 아래 return 을 주석 해제하고 [HDXRemote] 부분을 주석 처리
+    // return _buildBlock(
+    //     child: Row(
+    //   crossAxisAlignment: CrossAxisAlignment.start,
+    //   children: [
+    //     buildLeftPane(context),
+    //     if (!isIncomingOnly) const VerticalDivider(width: 1),
+    //     if (!isIncomingOnly) Expanded(child: buildRightPane(context)),
+    //   ],
+    // ));
+
+    // [HDXRemote] 지원하는 쪽(HDXRemote)은 로그인해야 홈 화면이 보인다. QS(수신 전용)는 그대로
+    Widget home() => _buildBlock(
+            child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            buildLeftPane(context),
+            if (!isIncomingOnly) const VerticalDivider(width: 1),
+            if (!isIncomingOnly) Expanded(child: buildRightPane(context)),
+          ],
+        ));
+    if (isIncomingOnly) return home();
+    return Obx(() =>
+        gFFI.userModel.isLogin ? home() : _buildHdxLoginGate(context));
+  }
+
+  // [HDXRemote] 로그인 전 화면: 로고 + 안내 + 로그인 버튼
+  Widget _buildHdxLoginGate(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Image.asset('assets/icon.png', width: 72, height: 72),
+          const SizedBox(height: 16),
+          Text('HDXRemote',
+              style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          const Text('사내 계정으로 로그인해야 사용할 수 있습니다.'),
+          const SizedBox(height: 20),
+          ElevatedButton(
+            onPressed: () => loginDialog(),
+            child: Text(translate('Login')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // [HDXRemote] 시작할 때 로그인 안 돼 있으면 로그인 창을 바로 띄운다
+  void _hdxPromptLoginOnStart() {
+    if (bind.isIncomingOnly()) return;
+    Future.delayed(const Duration(milliseconds: 600), () {
+      if (mounted && !gFFI.userModel.isLogin) loginDialog();
+    });
   }
 
   Widget _buildBlock({required Widget child}) {
@@ -716,6 +762,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   @override
   void initState() {
     super.initState();
+    _hdxPromptLoginOnStart(); // [HDXRemote]
     _updateTimer = periodic_immediate(const Duration(seconds: 1), () async {
       await gFFI.serverModel.fetchID();
       final error = await bind.mainGetError();

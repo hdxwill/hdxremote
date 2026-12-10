@@ -1991,6 +1991,7 @@ impl Connection<'_> {
         // leaves. This session's later logins come in on the password the
         // session remembers, so they are not affected.
         password::update_temporary_password();
+        crate::company::refresh_temporary_password(); // [HDXRemote] 영문3+숫자3
         // Releases the budget `check_id_whitelist` charges against this address: only a peer
         // that got this far proved more than a self-reported id.
         self.clear_id_whitelist_failures();
@@ -2737,6 +2738,7 @@ impl Connection<'_> {
         }
 
         password::update_temporary_password();
+        crate::company::refresh_temporary_password(); // [HDXRemote] 영문3+숫자3
         let new_password = password::temporary_password();
         log::warn!(
             "Temporary password rotated after too many consecutive wrong attempts: failures={}, ip={}",
