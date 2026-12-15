@@ -39,6 +39,7 @@ python build.py --portable --flutter --skip-portable-pack --hwcodec --vram
 # 4) 산출물 정리
 #   HDXRemote-files/    폴더판(이름을 HDXRemote 로 하면 Git Bash 가 HDXRemote.exe 와 혼동) (HDXRemote.exe + DLL + data)
 #   HDXRemote.exe       단일 파일 — 전체판 (제어하기·지원받기, 설치 가능)
+#   HDXRemote-install.exe 단일 파일 — 같은 파일, 실행하면 바로 설치 화면 (직원 배포용)
 #   HDXRemote_QS.exe    단일 파일 — 지원받기 전용판 (이름의 _QS 로 판별: company.rs + 공식 quick_support)
 SRC="$REPO/flutter/build/windows/x64/runner/Release"
 rm -rf "$OUT/HDXRemote-files" && mkdir -p "$OUT"
@@ -51,6 +52,8 @@ log "단일 파일 패커"
     -e "$(cygpath -w "$OUT/HDXRemote-files/HDXRemote.exe")")
 cp -f "$REPO/target/release/rustdesk-portable-packer.exe" "$OUT/HDXRemote.exe"
 cp -f "$REPO/target/release/rustdesk-portable-packer.exe" "$OUT/HDXRemote_QS.exe"
+# [HDXRemote] 직원 배포용: 이름이 install.exe 로 끝나면 실행 즉시 설치 화면 (common::is_setup). 같은 파일
+cp -f "$REPO/target/release/rustdesk-portable-packer.exe" "$OUT/HDXRemote-install.exe"
 # 패커 빌드가 libs/portable 에 남기는 생성물 정리 (git 추적 대상 아님)
 rm -f "$REPO/libs/portable/data.bin" "$REPO/libs/portable/app_metadata.toml"
 

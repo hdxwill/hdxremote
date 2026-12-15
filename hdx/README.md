@@ -7,7 +7,8 @@ HDXRemote 는 RustDesk 공식 제품이 아닙니다.
 
 | 배포 파일 | 설명 |
 |------|------|
-| `HDXRemote.exe` | 지원하는 쪽(사내). 다른 PC 에 접속하려면 사내 계정 로그인 필요 |
+| `HDXRemote-install.exe` | 지원하는 쪽(사내) 설치 파일. 실행하면 바로 설치 화면 (`HDXRemote.exe` 와 같은 파일, 이름이 `install.exe` 로 끝나면 설치 화면) |
+| `HDXRemote.exe` | 같은 파일. 설치본의 자동 업데이트가 내려받는 파일. 다른 PC 에 접속하려면 사내 계정 로그인 필요 |
 | `HDXRemote_QS.exe` | 지원받는 쪽. 실행하면 ID·일회용 비밀번호만 표시(수신 전용) |
 
 각 배포 버전의 소스는 같은 이름의 git 태그(`hdxremote-*`)로 찾을 수 있습니다.
@@ -47,9 +48,9 @@ HDXRemote 는 RustDesk 공식 제품이 아닙니다.
 ```bash
 git clone --recurse-submodules <이 저장소> && cd <저장소>
 bash hdx/setup-toolchain.sh     # Rust 1.75, LLVM 15, Flutter 3.24.5(+RustDesk 엔진), vcpkg, flutter_rust_bridge 1.80.1 → C:\dev\rustdesk-tools
-bash hdx/build-windows.sh       # 산출: hdx/out/windows/{HDXRemote-files/, HDXRemote.exe, HDXRemote_QS.exe}
+bash hdx/build-windows.sh       # 산출: hdx/out/windows/{HDXRemote-files/, HDXRemote.exe, HDXRemote-install.exe, HDXRemote_QS.exe}
 ```
 
-`HDXRemote_QS.exe` 는 `HDXRemote.exe` 와 같은 파일이며 이름의 `_QS` 로 동작이 바뀝니다.
+`HDXRemote_QS.exe`, `HDXRemote-install.exe` 는 `HDXRemote.exe` 와 같은 파일이며 이름(`_QS`, `install.exe`)으로 동작이 바뀝니다.
 
 다른 서버를 쓰려면 `src/company.rs` 의 `RENDEZVOUS_SERVER`, `RELAY_SERVER`, `API_SERVER`, `RS_PUB_KEY` 를 바꾸십시오.

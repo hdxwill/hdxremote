@@ -10,7 +10,7 @@ RustDesk 내장 업데이터(src/update_metadata.rs)가 검증하는 형식 그�
   python make-update-release.py genkey <개인키파일>          # 최초 1회. 공개키 바이트 배열을 출력
   python make-update-release.py pubkey <개인키파일>          # 공개키 다시 보기
   python make-update-release.py build <버전> <exe 폴더> <개인키파일> <출력 폴더>
-      <exe 폴더> 에 HDXRemote.exe, HDXRemote_QS.exe 가 있어야 함
+      <exe 폴더> 에 HDXRemote.exe, HDXRemote_QS.exe, HDXRemote-install.exe 가 있어야 함
 
 개인키 파일은 저장소에 넣지 말 것. 내용 출력 금지. 필요: pip install pynacl
 """
@@ -30,7 +30,8 @@ KEY_ID = "hdx-2026-ed25519"  # src/company.rs UPDATE_KEY_ID, src/update_metadata
 METADATA_FILE = "hdxremote-update.json"
 CONTEXT = b"RustDesk update metadata v1\n"  # update_metadata.rs UPDATE_METADATA_SIGNATURE_CONTEXT
 UPDATE_EXE = "HDXRemote.exe"  # 설치본이 내려받아 --update 로 실행하는 파일
-OTHER_FILES = ["HDXRemote_QS.exe"]  # 함께 올리는 파일 (업데이트 대상 아님)
+# [원본] OTHER_FILES = ["HDXRemote_QS.exe"]  # 함께 올리는 파일 (업데이트 대상 아님)
+OTHER_FILES = ["HDXRemote_QS.exe", "HDXRemote-install.exe"]  # 함께 올리는 파일 (업데이트 대상 아님). install = 직원 배포용 설치 파일
 
 
 def load_key(path):
