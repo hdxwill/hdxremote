@@ -45,6 +45,12 @@ SRC="$REPO/flutter/build/windows/x64/runner/Release"
 rm -rf "$OUT/HDXRemote-files" && mkdir -p "$OUT"
 cp -r "$SRC" "$OUT/HDXRemote-files"
 mv "$OUT/HDXRemote-files/rustdesk.exe" "$OUT/HDXRemote-files/HDXRemote.exe"
+# [HDXRemote] Windows 7 지원: flutter 가 캐시의 엔진을 기본 엔진(Win8+ 전용 GetHostNameW 사용)으로 되돌려 놓는 경우가 있어
+# setup-toolchain.sh 가 받아 둔 RustDesk 엔진 dll 로 덮어쓰고, Win7 에 없는 함수를 쓰면 빌드 중단 (2026-12-16, Win7 "시작 지점 없음")
+cp -f "$TOOLS/dl/engine/flutter_windows.dll" "$OUT/HDXRemote-files/flutter_windows.dll"
+if grep -q -a GetHostNameW "$OUT/HDXRemote-files/flutter_windows.dll"; then
+  echo "flutter_windows.dll 이 Windows 7 미지원(GetHostNameW) — hdx/setup-toolchain.sh 의 RustDesk 엔진 확인"; exit 1
+fi
 
 log "단일 파일 패커"
 (cd "$REPO/libs/portable" && \

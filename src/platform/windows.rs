@@ -4140,8 +4140,16 @@ if exist \"%PROGRAMDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\{ap
 ", app_name = crate::get_app_name())
     } else {
         let exe = escape_nested_cmd_ampersands(exe);
+        // [원본] sc create 다음 바로 sc start
+        // format!("
+        // sc create {app_name} binpath= \"\\\"{exe}\\\" --service\" start= auto DisplayName= \"{app_name} Service\"
+        // sc start {app_name}
+        // ",
+        // app_name = crate::get_app_name())
+        // [HDXRemote] 서비스가 비정상 종료되면 5초 뒤 자동 재시작 (종료 코드 1067 후 '준비되지 않음' 방지, 2026-12-16)
         format!("
 sc create {app_name} binpath= \"\\\"{exe}\\\" --service\" start= auto DisplayName= \"{app_name} Service\"
+sc failure {app_name} reset= 86400 actions= restart/5000/restart/5000/restart/30000
 sc start {app_name}
 ",
     app_name = crate::get_app_name())
