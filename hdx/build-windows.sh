@@ -32,6 +32,12 @@ if [ $SKIP_BRIDGE -eq 0 ] && { [ ! -f src/bridge_generated.rs ] || [ ! -f flutte
   cp ./flutter/macos/Runner/bridge_generated.h ./flutter/ios/Runner/bridge_generated.h
 fi
 
+# [HDXRemote] Windows 7 지원: 공식 flutter-build.yml 처럼 빌드 전에 RustDesk 엔진(dll + gen_snapshot 등)을 캐시에 넣는다.
+# flutter 가 캐시를 기본 엔진으로 되돌려 놓는 일이 있어 매 빌드마다 다시 복사 (2026-12-16)
+cp -rf "$TOOLS/dl/engine/"* "$TOOLS/flutter/bin/cache/artifacts/engine/windows-x64-release/"
+# 엔진(gen_snapshot)이 바뀌어도 flutter 는 캐시된 app.so 를 재사용하므로 AOT 캐시를 지워 새 gen_snapshot 으로 다시 만들게 함
+rm -rf "$REPO/flutter/.dart_tool/flutter_build"
+
 # 3) 빌드 (공식과 같은 인자)
 log "build.py --portable --flutter --hwcodec --vram"
 python build.py --portable --flutter --skip-portable-pack --hwcodec --vram
@@ -45,11 +51,19 @@ SRC="$REPO/flutter/build/windows/x64/runner/Release"
 rm -rf "$OUT/HDXRemote-files" && mkdir -p "$OUT"
 cp -r "$SRC" "$OUT/HDXRemote-files"
 mv "$OUT/HDXRemote-files/rustdesk.exe" "$OUT/HDXRemote-files/HDXRemote.exe"
-# [HDXRemote] Windows 7 지원: flutter 가 캐시의 엔진을 기본 엔진(Win8+ 전용 GetHostNameW 사용)으로 되돌려 놓는 경우가 있어
-# setup-toolchain.sh 가 받아 둔 RustDesk 엔진 dll 로 덮어쓰고, Win7 에 없는 함수를 쓰면 빌드 중단 (2026-12-16, Win7 "시작 지점 없음")
-cp -f "$TOOLS/dl/engine/flutter_windows.dll" "$OUT/HDXRemote-files/flutter_windows.dll"
+# [원본 시도, 1.0.2 실패] 빌드 후 dll 만 덮어쓰기 — app.so(기본 엔진 gen_snapshot 으로 만든 것)와 Dart 버전이 달라 로딩에서 멈춤
+# cp -f "$TOOLS/dl/engine/flutter_windows.dll" "$OUT/HDXRemote-files/flutter_windows.dll"
+# [HDXRemote] 검사: Windows 7 지원 엔진인지 + app.so 와 엔진의 Dart 스냅샷 해시가 같은지 (다르면 실행 시 로딩에서 멈춤)
 if grep -q -a GetHostNameW "$OUT/HDXRemote-files/flutter_windows.dll"; then
-  echo "flutter_windows.dll 이 Windows 7 미지원(GetHostNameW) — hdx/setup-toolchain.sh 의 RustDesk 엔진 확인"; exit 1
+  echo "flutter_windows.dll 이 Windows 7 미지원(GetHostNameW) — RustDesk 엔진이 캐시에 안 들어감"; exit 1
+fi
+if ! "$TOOLS/pyenv/Scripts/python.exe" - "$(cygpath -w "$OUT/HDXRemote-files")" <<'PY'
+import re, sys, os
+h = lambda p: set(re.findall(rb'(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])', open(os.path.join(sys.argv[1], p), 'rb').read()))
+sys.exit(0 if h('data/app.so') & h('flutter_windows.dll') else 1)
+PY
+then
+  echo "app.so 와 flutter_windows.dll 의 Dart 버전 불일치 — 실행 안 됨"; exit 1
 fi
 
 log "단일 파일 패커"
