@@ -187,6 +187,37 @@ fn setup(
     for file in reader.files.iter() {
         file.write_to_file(&dir);
     }
+    // [원본] 쓰기 결과를 확인하지 않고 meta 를 씀 — 옛 실행본이 켜져 있어 파일이 잠기면
+    // 옛 파일이 남은 채 새 timestamp 가 기록되어, 새 exe 를 실행해도 옛 버전이 돈다
+    // write_meta(&dir, ts, &metadata_paths);
+    // [HDXRemote] 쓰기 확인 → 실패하면 그 폴더에서 실행 중인 옛 실행본을 끄고 다시 씀 → 그래도 안 되면 새 폴더에 풀어 실행
+    #[cfg(windows)]
+    let dir = {
+        let mut dir = dir;
+        let failed = |d: &Path| reader.files.iter().filter(|f| !f.is_written(d)).count();
+        if failed(&dir) > 0 {
+            let killed = win::kill_processes_in(&dir);
+            println!("extraction locked, killed {} old process(es)", killed);
+            std::thread::sleep(std::time::Duration::from_millis(1500));
+            for file in reader.files.iter().filter(|f| !f.is_written(&dir)) {
+                file.write_to_file(&dir);
+            }
+            if failed(&dir) > 0 {
+                let alt = dir.with_file_name(format!(
+                    "{}-{}",
+                    dir.file_name().and_then(|n| n.to_str()).unwrap_or(APP_PREFIX),
+                    ts
+                ));
+                println!("still locked, extracting to {}", alt.display());
+                std::fs::remove_dir_all(&alt).ok();
+                for file in reader.files.iter() {
+                    file.write_to_file(&alt);
+                }
+                dir = alt;
+            }
+        }
+        dir
+    };
     write_meta(&dir, ts, &metadata_paths);
     #[cfg(windows)]
     win::copy_runtime_broker(&dir);
@@ -368,6 +399,62 @@ mod win {
             .creation_flags(winapi::um::winbase::CREATE_NO_WINDOW)
             .output();
         let _allow_err = std::fs::copy(src, &format!("{}\\{}", dir.to_string_lossy(), tgt));
+    }
+
+    /// [HDXRemote] `dir` 안의 실행 파일로 돌고 있는 프로세스(자신 제외)를 종료하고 개수를 돌려준다.
+    /// 권한이 없어 못 여는 프로세스(관리자·SYSTEM 으로 도는 것)는 건너뜀.
+    pub(super) fn kill_processes_in(dir: &Path) -> usize {
+        use windows::{
+            core::PWSTR,
+            Win32::Foundation::CloseHandle,
+            Win32::System::Diagnostics::ToolHelp::{
+                CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
+                TH32CS_SNAPPROCESS,
+            },
+            Win32::System::Threading::{
+                OpenProcess, QueryFullProcessImageNameW, TerminateProcess, PROCESS_NAME_WIN32,
+                PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
+            },
+        };
+        let mut prefix = dir.to_string_lossy().to_lowercase();
+        if !prefix.ends_with('\\') {
+            prefix.push('\\');
+        }
+        let me = std::process::id();
+        let mut killed = 0;
+        unsafe {
+            let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
+                return 0;
+            };
+            let mut entry = PROCESSENTRY32W {
+                dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
+                ..Default::default()
+            };
+            let mut ok = Process32FirstW(snap, &mut entry).is_ok();
+            while ok {
+                let pid = entry.th32ProcessID;
+                if pid != me && pid != 0 {
+                    if let Ok(h) =
+                        OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE, false, pid)
+                    {
+                        let mut buf = [0u16; 1024];
+                        let mut len = buf.len() as u32;
+                        if QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len)
+                            .is_ok()
+                        {
+                            let path = String::from_utf16_lossy(&buf[..len as usize]).to_lowercase();
+                            if path.starts_with(&prefix) && TerminateProcess(h, 1).is_ok() {
+                                killed += 1;
+                            }
+                        }
+                        let _ = CloseHandle(h);
+                    }
+                }
+                ok = Process32NextW(snap, &mut entry).is_ok();
+            }
+            let _ = CloseHandle(snap);
+        }
+        killed
     }
 
     /// Check if the executable is a Quick Support version.

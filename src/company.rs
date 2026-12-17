@@ -24,7 +24,7 @@ const QUICK_SUPPORT_MARK: &str = "_qs";
 // 배포: hdx/make-update-release.py 가 서명 파일과 latest.json 을 만들어 릴리스에 올린다.
 /// HDXRemote 자체 버전. 업데이트 비교에 쓴다 (crate::VERSION 1.5.4 는 피어 호환성 판단용이라 건드리지 않음).
 /// 릴리스 태그 = UPDATE_TAG_PREFIX + HDX_VERSION. 새로 배포할 때마다 올린다.
-pub const HDX_VERSION: &str = "1.0.3";
+pub const HDX_VERSION: &str = "1.0.4";
 pub const UPDATE_REPO_OWNER: &str = "hdxwill";
 pub const UPDATE_REPO_NAME: &str = "hdxremote";
 pub const UPDATE_TAG_PREFIX: &str = "hdxremote-";

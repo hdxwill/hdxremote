@@ -232,6 +232,14 @@ impl BinaryData {
         }
         let _ = fs::write(p, self.decompress());
     }
+
+    /// [HDXRemote] 압축 해제한 파일이 이 패키지 내용과 같은지 (실행 중인 옛 버전이 잠가 쓰기가 조용히 실패했는지 확인)
+    pub fn is_written(&self, prefix: &Path) -> bool {
+        match fs::read(prefix.join(&self.path)) {
+            Ok(f) => format!("{:x}", md5::compute(&f)) == String::from_utf8_lossy(self.md5_code),
+            Err(_) => false,
+        }
+    }
 }
 
 impl BinaryReader {

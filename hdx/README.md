@@ -30,6 +30,7 @@ HDXRemote 는 RustDesk 공식 제품이 아닙니다.
 | 2026-12-10 | `src/company.rs` | 트레이·설정의 "서비스 중지" 메뉴 숨김 (`hide-stop-service`) |
 | 2026-12-10 | `src/company.rs`, `src/ipc.rs`, `src/server/connection.rs` | 일회용 비밀번호를 영문 소문자 3 + 숫자 3 (예: `abc123`, l·o 제외) 으로 — 갱신 직후 `company::refresh_temporary_password()` 로 덮어씀 |
 | 2026-12-10 | `src/company.rs`, `src/client.rs`, `src/server.rs` | 중계 연결만 웹소켓 443(`wss://remote.hdxwill.com/ws/relay` → 리버스 프록시 → hbbr 21119)으로, 처음부터 중계(`RELAY_VIA_WSS`, `ALWAYS_RELAY`) — 21117 을 막거나 끊는 방화벽 대응. ID 등록은 기존 21115/21116 (OSS hbbs 는 웹소켓 등록 미지원이라 전체 웹소켓 모드는 쓰지 않음) |
+| 2026-12-17 | `libs/portable/` | 단일 exe 압축 해제 시 옛 실행본이 파일을 잠그면: 그 폴더의 옛 프로세스 종료 후 다시 씀 → 그래도 안 되면 새 폴더(`hdxremote-<빌드>`)에 풀어 실행. 쓰기 확인 후에만 meta 기록 |
 | 2026-12-16 | `src/platform/windows.rs` | 서비스 설치 시 비정상 종료 자동 재시작(`sc failure ... restart/5000`) |
 | 2026-12-16 | `hdx/build-windows.sh` | Windows 7 지원: 빌드 산출물의 `flutter_windows.dll` 을 RustDesk 엔진으로 덮어쓰고 Win8+ 전용 함수(`GetHostNameW`) 사용 시 빌드 중단 |
 | 2026-12-09 | `res/icon.ico`, `res/tray-icon.ico`, `flutter/windows/runner/resources/app_icon.ico`, `flutter/assets/icon.png` | 아이콘을 간결한 "HR" 글자 아이콘으로 교체 (원본 `hdx/hdx-icon-hr.png`, 이전 원본 `hdx/hdx-icon-src.ico` 보존) |
