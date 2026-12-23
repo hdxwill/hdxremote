@@ -75,11 +75,17 @@ fn make_tray() -> hbb_common::ResultType<()> {
         None
     };
     let open_i = MenuItem::new(translate("Open".to_owned()), true, None);
+    // [HDXRemote] "종료": 창과 트레이만 닫는다. 서비스는 계속 돌아 이 PC 로의 원격 접속은 유지됨.
+    // 프로그램을 다시 실행하거나 재부팅하면 트레이가 다시 나온다 (core_main.rs should_check_start_tray, 시작 프로그램)
+    #[cfg(windows)]
+    let exit_i = MenuItem::new(translate("Quit".to_owned()), true, None);
     if let Some(quit_i) = &quit_i {
         tray_menu.append_items(&[&open_i, quit_i]).ok();
     } else {
         tray_menu.append_items(&[&open_i]).ok();
     }
+    #[cfg(windows)]
+    tray_menu.append(&exit_i).ok();
     let tooltip = |count: usize| {
         if count == 0 {
             format!(
@@ -98,7 +104,22 @@ fn make_tray() -> hbb_common::ResultType<()> {
     };
     let mut _tray_icon: Arc<Mutex<Option<TrayIcon>>> = Default::default();
 
+    // [원본] 메뉴 클릭이 이벤트 루프를 깨우지 않아, 다음 메시지가 올 때까지(수 초 이상) 처리가 늦어짐
+    // let menu_channel = MenuEvent::receiver();
+    #[cfg(not(windows))]
     let menu_channel = MenuEvent::receiver();
+    // [HDXRemote] muda 문서 권장 방식: 클릭을 받으면 EventLoopProxy 로 루프를 바로 깨운다
+    #[cfg(windows)]
+    let menu_channel = {
+        let (sender, receiver) = std::sync::mpsc::channel::<MenuEvent>();
+        let waker = Mutex::new((sender, event_loop.create_proxy()));
+        MenuEvent::set_event_handler(Some(move |event| {
+            let waker = waker.lock().unwrap();
+            waker.0.send(event).ok();
+            waker.1.send_event(()).ok();
+        }));
+        receiver
+    };
     let tray_channel = TrayEvent::receiver();
     #[cfg(windows)]
     let (ipc_sender, ipc_receiver) = std::sync::mpsc::channel::<Data>();
@@ -188,6 +209,15 @@ fn make_tray() -> hbb_common::ResultType<()> {
         }
 
         if let Ok(event) = menu_channel.try_recv() {
+            #[cfg(windows)]
+            if event.id == exit_i.id() {
+                log::info!("Quit from tray, the service keeps running");
+                // 아이콘을 먼저 지워 유령 아이콘이 남지 않게 함
+                _tray_icon.lock().unwrap().take();
+                crate::platform::windows::close_ui_processes();
+                *control_flow = ControlFlow::Exit;
+                return;
+            }
             if let Some(quit_i) = &quit_i {
                 if event.id == quit_i.id() {
                     /* failed in windows, seems no permission to check system process

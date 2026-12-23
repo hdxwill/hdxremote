@@ -82,6 +82,26 @@ inline DWORD RemoveService(const wchar_t* name) {
   return error == ERROR_SERVICE_MARKED_FOR_DELETE ? ERROR_SUCCESS : error;
 }
 
+// [HDXRemote] Restart the service automatically when it dies unexpectedly:
+// 5s, 5s, then 30s, with the failure count reset after a day. Same values as the
+// `sc failure` line in get_create_service() (src/platform/windows.rs), which is
+// only the fallback path. Best effort: a failure here must not fail the install.
+inline void SetRestartOnFailure(SC_HANDLE service) {
+  SC_ACTION actions[] = {{SC_ACTION_RESTART, 5000},
+                         {SC_ACTION_RESTART, 5000},
+                         {SC_ACTION_RESTART, 30000}};
+  SERVICE_FAILURE_ACTIONSW config{};
+  config.dwResetPeriod = 86400;
+  config.cActions = ARRAYSIZE(actions);
+  config.lpsaActions = actions;
+  if (!ChangeServiceConfig2W(service, SERVICE_CONFIG_FAILURE_ACTIONS,
+                             &config)) {
+    std::fwprintf(stderr,
+                  L"Failed to set service recovery: Windows error %lu\n",
+                  GetLastError());
+  }
+}
+
 inline DWORD InstallService(const wchar_t* name, const wchar_t* executable,
                             bool rollback_on_failure) {
   if (!*executable || wcschr(executable, L'"')) {
@@ -99,7 +119,10 @@ inline DWORD InstallService(const wchar_t* name, const wchar_t* executable,
   }
   ServiceHandle service(
       CreateServiceW(manager.get(), name, display_name.c_str(),
-                     SERVICE_START | DELETE, SERVICE_WIN32_OWN_PROCESS,
+                     // [HDXRemote] original: SERVICE_START | DELETE
+                     // SC_ACTION_RESTART needs CHANGE_CONFIG and START.
+                     SERVICE_START | SERVICE_CHANGE_CONFIG | DELETE,
+                     SERVICE_WIN32_OWN_PROCESS,
                      SERVICE_AUTO_START, SERVICE_ERROR_NORMAL,
                      binary_path.c_str(), nullptr,
                      nullptr, nullptr, nullptr, nullptr),
@@ -108,11 +131,14 @@ inline DWORD InstallService(const wchar_t* name, const wchar_t* executable,
   // --after-install can reuse a registration. Preserve its executable and
   // account, as the previous create-then-start script did.
   if (!service && GetLastError() == ERROR_SERVICE_EXISTS) {
-    service.reset(OpenServiceW(manager.get(), name, SERVICE_START));
+    // [HDXRemote] original: SERVICE_START
+    service.reset(OpenServiceW(manager.get(), name,
+                               SERVICE_START | SERVICE_CHANGE_CONFIG));
   }
   if (!service) {
     return GetLastError();
   }
+  SetRestartOnFailure(service.get());
   if (StartServiceW(service.get(), 0, nullptr)) {
     return ERROR_SUCCESS;
   }

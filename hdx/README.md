@@ -30,6 +30,9 @@ HDXRemote 는 RustDesk 공식 제품이 아닙니다.
 | 2026-12-10 | `src/company.rs` | 트레이·설정의 "서비스 중지" 메뉴 숨김 (`hide-stop-service`) |
 | 2026-12-10 | `src/company.rs`, `src/ipc.rs`, `src/server/connection.rs` | 일회용 비밀번호를 영문 소문자 3 + 숫자 3 (예: `abc123`, l·o 제외) 으로 — 갱신 직후 `company::refresh_temporary_password()` 로 덮어씀 |
 | 2026-12-10 | `src/company.rs`, `src/client.rs`, `src/server.rs` | 중계 연결만 웹소켓 443(`wss://remote.hdxwill.com/ws/relay` → 리버스 프록시 → hbbr 21119)으로, 처음부터 중계(`RELAY_VIA_WSS`, `ALWAYS_RELAY`) — 21117 을 막거나 끊는 방화벽 대응. ID 등록은 기존 21115/21116 (OSS hbbs 는 웹소켓 등록 미지원이라 전체 웹소켓 모드는 쓰지 않음) |
+| 2026-12-23 | `src/tray.rs`, `src/platform/windows.rs` | 트레이 메뉴에 "종료" 추가: 창과 트레이만 닫고 서비스(원격 접속)는 유지. 메뉴를 눌러도 몇 초 늦게 반응하던 문제 수정 (클릭 시 이벤트 루프를 깨움) |
+| 2026-12-23 | `flutter/windows/runner/service_control.h` | 서비스 비정상 종료 자동 재시작을 실제 설치 경로(네이티브 서비스 등록)에도 적용. 2026-12-16 의 `sc failure` 는 예비 경로에만 있어 적용되지 않았음 |
+| 2026-12-23 | `src/common.rs`, `libs/portable/src/main.rs` | 중복 다운로드로 이름이 `...-install (1).exe` 가 되어도 설치 화면이 나오게 함 |
 | 2026-12-17 | `libs/portable/` | 단일 exe 압축 해제 시 옛 실행본이 파일을 잠그면: 그 폴더의 옛 프로세스 종료 후 다시 씀 → 그래도 안 되면 새 폴더(`hdxremote-<빌드>`)에 풀어 실행. 쓰기 확인 후에만 meta 기록 |
 | 2026-12-16 | `src/platform/windows.rs` | 서비스 설치 시 비정상 종료 자동 재시작(`sc failure ... restart/5000`) |
 | 2026-12-16 | `hdx/build-windows.sh` | Windows 7 지원: 빌드 산출물의 `flutter_windows.dll` 을 RustDesk 엔진으로 덮어쓰고 Win8+ 전용 함수(`GetHostNameW`) 사용 시 빌드 중단 |

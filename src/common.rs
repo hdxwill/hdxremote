@@ -1288,8 +1288,26 @@ pub fn get_full_name() -> String {
     )
 }
 
+// [HDXRemote] 설치 파일 이름인가: "install.exe" 로 끝나거나, 브라우저가 중복 다운로드에 붙이는
+// " (1)" 이 뒤에 있는 경우 ("HDXRemote-install (1).exe"). libs/portable/src/main.rs 에 같은 함수가 있음
+fn is_install_exe_name(name: &str) -> bool {
+    let name = name.to_lowercase();
+    let Some(stem) = name.strip_suffix(".exe") else {
+        return false;
+    };
+    let mut stem = stem.trim_end();
+    if let Some((head, num)) = stem.strip_suffix(')').and_then(|s| s.rsplit_once('(')) {
+        if !num.is_empty() && num.bytes().all(|b| b.is_ascii_digit()) {
+            stem = head.trim_end();
+        }
+    }
+    stem.ends_with("install")
+}
+
 pub fn is_setup(name: &str) -> bool {
-    !config::is_disable_installation() && name.to_lowercase().ends_with("install.exe")
+    // [원본]
+    // !config::is_disable_installation() && name.to_lowercase().ends_with("install.exe")
+    !config::is_disable_installation() && is_install_exe_name(name)
 }
 
 pub fn get_custom_rendezvous_server(custom: String) -> String {
@@ -3140,6 +3158,27 @@ pub fn is_valid_untrusted_peer_id(id: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn install_exe_name_accepts_browser_duplicate_suffix() {
+        for name in [
+            "HDXRemote-install.exe",
+            r"C:\Users\a\Downloads\HDXRemote-install (1).exe",
+            "HDXRemote-INSTALL(12).EXE",
+        ] {
+            assert!(is_install_exe_name(name), "{name}");
+        }
+        for name in [
+            "HDXRemote.exe",
+            "HDXRemote (1).exe",
+            "HDXRemote_QS (1).exe",
+            "HDXRemote-install ().exe",
+            "HDXRemote-install (a).exe",
+            r"C:\install (1)\HDXRemote.exe",
+        ] {
+            assert!(!is_install_exe_name(name), "{name}");
+        }
+    }
     use hbb_common::tokio::{
         self,
         time::{interval, interval_at, sleep, Duration, Instant, Interval},

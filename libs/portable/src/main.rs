@@ -302,6 +302,22 @@ fn execute(path: PathBuf, args: Vec<String>, _ui: bool) {
     }
 }
 
+// [HDXRemote] 설치 파일 이름인가: "install.exe" 로 끝나거나, 브라우저가 중복 다운로드에 붙이는
+// " (1)" 이 뒤에 있는 경우 ("HDXRemote-install (1).exe"). src/common.rs 에 같은 함수가 있음
+fn is_install_exe_name(name: &str) -> bool {
+    let name = name.to_lowercase();
+    let Some(stem) = name.strip_suffix(".exe") else {
+        return false;
+    };
+    let mut stem = stem.trim_end();
+    if let Some((head, num)) = stem.strip_suffix(')').and_then(|s| s.rsplit_once('(')) {
+        if !num.is_empty() && num.bytes().all(|b| b.is_ascii_digit()) {
+            stem = head.trim_end();
+        }
+    }
+    stem.ends_with("install")
+}
+
 fn main() -> Result<(), String> {
     let mut args = Vec::new();
     let mut arg_exe = Default::default();
@@ -314,7 +330,9 @@ fn main() -> Result<(), String> {
         }
         i += 1;
     }
-    let click_setup = args.is_empty() && arg_exe.to_lowercase().ends_with("install.exe");
+    // [원본]
+    // let click_setup = args.is_empty() && arg_exe.to_lowercase().ends_with("install.exe");
+    let click_setup = args.is_empty() && is_install_exe_name(&arg_exe);
     #[cfg(windows)]
     let quick_support = args.is_empty() && win::is_quick_support_exe(&arg_exe);
     #[cfg(not(windows))]

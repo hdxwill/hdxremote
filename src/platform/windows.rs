@@ -3391,6 +3391,46 @@ pub fn try_lock_tray_single_instance() -> bool {
     }
 }
 
+/// [HDXRemote] 트레이 "종료": 현재 세션에서 같은 exe 로 실행된 화면(메인 창, 원격 접속 창) 프로세스를 닫는다.
+/// 서비스(`--service`, `--server`), 접속 관리 창(`--cm`), 설치·업데이트 등은 건드리지 않도록
+/// 닫을 대상만 명시한다.
+pub fn close_ui_processes() {
+    use hbb_common::sysinfo::System;
+    const UI_ARGS: &[&str] = &[
+        "--connect",
+        "--play",
+        "--file-transfer",
+        "--view-camera",
+        "--port-forward",
+        "--terminal",
+        "--rdp",
+    ];
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let exe = exe.to_string_lossy().to_lowercase();
+    let session = get_current_process_session_id();
+    let mut system = System::new();
+    system.refresh_processes();
+    for (pid, process) in system.processes() {
+        if pid.as_u32() == get_current_pid()
+            || process.exe().to_string_lossy().to_lowercase() != exe
+            || get_session_id_of_process(pid.as_u32()) != session
+            // 명령줄을 읽지 못한 프로세스(권한 부족)는 무엇인지 알 수 없으므로 건드리지 않음
+            || process.cmd().is_empty()
+        {
+            continue;
+        }
+        let is_ui = match process.cmd().get(1) {
+            None => true,
+            Some(arg) => !arg.starts_with("--") || UI_ARGS.contains(&arg.as_str()),
+        };
+        if is_ui && !process.kill() {
+            log::warn!("Failed to close UI process {}", pid);
+        }
+    }
+}
+
 /// Returns `true` on failure or cancellation so the caller keeps running.
 /// Successful removal exits this process instead of returning.
 pub fn uninstall_service(show_new_window: bool, _: bool) -> bool {
