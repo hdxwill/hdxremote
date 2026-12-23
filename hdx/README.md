@@ -33,6 +33,7 @@ HDXRemote 는 RustDesk 공식 제품이 아닙니다.
 | 2026-12-23 | `src/tray.rs`, `src/platform/windows.rs` | 트레이 메뉴에 "종료" 추가: 창과 트레이만 닫고 서비스(원격 접속)는 유지. 메뉴를 눌러도 몇 초 늦게 반응하던 문제 수정 (클릭 시 이벤트 루프를 깨움) |
 | 2026-12-23 | `flutter/windows/runner/service_control.h` | 서비스 비정상 종료 자동 재시작을 실제 설치 경로(네이티브 서비스 등록)에도 적용. 2026-12-16 의 `sc failure` 는 예비 경로에만 있어 적용되지 않았음 |
 | 2026-12-23 | `src/common.rs`, `libs/portable/src/main.rs` | 중복 다운로드로 이름이 `...-install (1).exe` 가 되어도 설치 화면이 나오게 함 |
+| 2026-12-23 | `src/keyboard.rs`, `src/server/input_service.rs` | 한/영·한자 전용 키가 있는 키보드(스캔코드 0xF2·0xF1)로 접속하면 원격 PC 의 한/영이 바뀌지 않던 문제 수정: 0x72·0x71 로 바꿔 누름+뗌 전송, 받는 쪽도 같은 변환 |
 | 2026-12-17 | `libs/portable/` | 단일 exe 압축 해제 시 옛 실행본이 파일을 잠그면: 그 폴더의 옛 프로세스 종료 후 다시 씀 → 그래도 안 되면 새 폴더(`hdxremote-<빌드>`)에 풀어 실행. 쓰기 확인 후에만 meta 기록 |
 | 2026-12-16 | `src/platform/windows.rs` | 서비스 설치 시 비정상 종료 자동 재시작(`sc failure ... restart/5000`) |
 | 2026-12-16 | `hdx/build-windows.sh` | Windows 7 지원: 빌드 산출물의 `flutter_windows.dll` 을 RustDesk 엔진으로 덮어쓰고 Win8+ 전용 함수(`GetHostNameW`) 사용 시 빌드 중단 |

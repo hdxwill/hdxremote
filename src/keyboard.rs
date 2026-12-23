@@ -1343,7 +1343,43 @@ pub fn legacy_keyboard_mode(event: &Event, mut key_event: KeyEvent) -> Vec<KeyEv
 }
 
 #[inline]
+/// [HDXRemote] 한/영·한자 전용 키가 있는 키보드는 스캔코드 0xF2(한/영)·0xF1(한자)을 보낸다(후킹에서는 0xE0F2 등).
+/// 이 코드를 상대 Windows 에 그대로 넣으면 "없는 키"가 되어 전환되지 않으므로, 전환되는 0x72·0x71 로 바꾼다.
+/// 해당 키가 아니면 None.
+pub(crate) fn korean_lang_key_scancode(code: u32) -> Option<u32> {
+    match code {
+        0xF2 | 0x1F2 | 0xE0F2 => Some(0x72),
+        0xF1 | 0x1F1 | 0xE0F1 => Some(0x71),
+        _ => None,
+    }
+}
+
+/// [HDXRemote] 한/영·한자 전용 키 → 누름+뗌 한 쌍. 이 키들은 떼는 신호를 보내지 않으므로 누를 때 함께 보내고,
+/// 나중에 오는 뗌(창을 벗어날 때의 정리 등)은 무시한다. 해당 키가 아니면 None.
+#[cfg(target_os = "windows")]
+fn korean_lang_key_events(peer: &str, event: &Event, key_event: &KeyEvent) -> Option<Vec<KeyEvent>> {
+    if peer != OS_LOWER_WINDOWS {
+        return None;
+    }
+    let code = korean_lang_key_scancode(event.position_code as _)?;
+    if !matches!(event.event_type, EventType::KeyPress(_)) {
+        return Some(vec![]);
+    }
+    let mut down = key_event.clone();
+    down.set_chr(code);
+    down.down = true;
+    let mut up = down.clone();
+    up.down = false;
+    Some(vec![down, up])
+}
+
 pub fn map_keyboard_mode(_peer: &str, event: &Event, key_event: KeyEvent) -> Vec<KeyEvent> {
+    // [HDXRemote] 한/영·한자 전용 키
+    #[cfg(target_os = "windows")]
+    if let Some(evts) = korean_lang_key_events(_peer, event, &key_event) {
+        return evts;
+    }
+
     if let Some(evt) = windows_peer_special_key(_peer, event) {
         return vec![evt];
     }
@@ -1557,6 +1593,12 @@ fn is_press(event: &Event) -> bool {
 // https://github.com/rustdesk/rustdesk/wiki/FAQ#keyboard-translation-modes
 pub fn translate_keyboard_mode(peer: &str, event: &Event, key_event: KeyEvent) -> Vec<KeyEvent> {
     let mut events: Vec<KeyEvent> = Vec::new();
+
+    // [HDXRemote] 한/영·한자 전용 키
+    #[cfg(target_os = "windows")]
+    if let Some(evts) = korean_lang_key_events(peer, event, &key_event) {
+        return evts;
+    }
 
     if let Some(evt) = windows_peer_special_key(peer, event) {
         events.push(evt);
@@ -1785,6 +1827,21 @@ impl UnicodePacket {
 
 #[cfg(test)]
 mod tests {
+    // [HDXRemote]
+    #[test]
+    fn korean_lang_keys_use_working_scancodes() {
+        for c in [0xF2, 0x1F2, 0xE0F2] {
+            assert_eq!(super::korean_lang_key_scancode(c), Some(0x72));
+        }
+        for c in [0xF1, 0x1F1, 0xE0F1] {
+            assert_eq!(super::korean_lang_key_scancode(c), Some(0x71));
+        }
+        // 오른쪽 Alt 자리 한/영, 이미 바뀐 코드, 일반 키는 그대로
+        for c in [0xE038, 0x72, 0x71, 0x38, 0x1E, 0x21D] {
+            assert_eq!(super::korean_lang_key_scancode(c), None);
+        }
+    }
+
     use super::UnicodePacket;
 
     #[test]

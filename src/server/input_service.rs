@@ -1611,6 +1611,17 @@ pub fn reset_input_ondisconn() {
 }
 
 fn sim_rdev_rawkey_position(code: KeyCode, keydown: bool) {
+    // [HDXRemote] 옛 버전(1.0.5 이하)에서 접속해 한/영·한자 전용 키 코드를 그대로 보낸 경우. 뗌 신호가 없는 키라 한 번에 누르고 뗀다
+    #[cfg(target_os = "windows")]
+    if let Some(code) = crate::keyboard::korean_lang_key_scancode(code as _) {
+        if keydown {
+            let rawkey = RawKey::ScanCode(code as _);
+            simulate_(&EventType::KeyPress(RdevKey::RawKey(rawkey)));
+            simulate_(&EventType::KeyRelease(RdevKey::RawKey(rawkey)));
+        }
+        return;
+    }
+
     #[cfg(target_os = "windows")]
     let rawkey = RawKey::ScanCode(code);
     #[cfg(target_os = "linux")]
