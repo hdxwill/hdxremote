@@ -1908,8 +1908,12 @@ Future _saveSessionWindowPosition(WindowType windowType, int windowId,
           id: peerId, k: windowFramePrefix + windowType.name);
       var lpos = LastWindowPosition.loadFromString(peerPos);
       return LastWindowPosition(
-              lpos?.width ?? pos.offsetWidth,
-              lpos?.height ?? pos.offsetHeight,
+              // [원본] 크기 자리에 위치 값을 넣어 전체화면을 해제하면 창이 아주 작아짐
+              // lpos?.width ?? pos.offsetWidth,
+              // lpos?.height ?? pos.offsetHeight,
+              // [HDXRemote]
+              lpos?.width ?? pos.width,
+              lpos?.height ?? pos.height,
               lpos?.offsetWidth ?? pos.offsetWidth,
               lpos?.offsetHeight ?? pos.offsetHeight,
               isMaximized,
@@ -2025,6 +2029,19 @@ Future<Offset?> _adjustRestoreMainWindowOffset(
 /// Note that windowId must be provided if it's subwindow
 //
 // display is used to set the offset of the window in individual display mode.
+/// [HDXRemote] 원격 창은 마지막 상태(전체화면·최대화)와 상관없이 항상 보통 창으로 연다. 크기·위치는 기억한 값.
+/// 옛 버전이 크기 자리에 위치 값을 저장한 경우(크기 == 위치)나 너무 작은 크기는 버리고 기본 크기(1280x720)를 쓴다.
+void hdxNormalizeRemoteWindow(LastWindowPosition lpos) {
+  lpos.isFullscreen = false;
+  lpos.isMaximized = false;
+  final w = lpos.width, h = lpos.height;
+  final savedFromOffset = w == lpos.offsetWidth && h == lpos.offsetHeight;
+  if (w == null || h == null || savedFromOffset || w < 500 || h < 350) {
+    lpos.width = null;
+    lpos.height = null;
+  }
+}
+
 Future<bool> restoreWindowPosition(WindowType type,
     {int? windowId, String? peerId, int? display}) async {
   if (bind
@@ -2076,6 +2093,7 @@ Future<bool> restoreWindowPosition(WindowType type,
     return true;
   }
   if (type == WindowType.RemoteDesktop || type == WindowType.ViewCamera) {
+    hdxNormalizeRemoteWindow(lpos); // [HDXRemote]
     if (!isRemotePeerPos && windowId != null) {
       if (lpos.offsetWidth != null) {
         lpos.offsetWidth = lpos.offsetWidth! + windowId * kNewWindowOffset;
@@ -4115,6 +4133,17 @@ void earlyAssert() {
 }
 
 void checkUpdate() {
+  // [HDXRemote] 실행할 때 새 버전이 있으면 서비스가 바로 업데이트. 서비스가 받아들이면 안내만 띄운다
+  if (isWindows && bind.mainIsInstalled() && !bind.isIncomingOnly()) {
+    platformFFI.registerEventHandler('hdx_updating', 'hdx_updating',
+        (Map<String, dynamic> evt) async {
+      showToast(
+          '새 버전(${evt['version'] ?? ''})을 설치하는 중입니다.\n창이 잠깐 닫혔다가 다시 열립니다.',
+          timeout: const Duration(seconds: 60));
+    });
+    Timer(const Duration(seconds: 3), () => bind.mainGetSoftwareUpdateUrl());
+    return;
+  }
   if (!isWeb) {
     if (!bind.isCustomClient()) {
       platformFFI.registerEventHandler(

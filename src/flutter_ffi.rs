@@ -1827,6 +1827,9 @@ pub fn main_get_last_remote_id() -> String {
 }
 
 pub fn main_get_software_update_url() {
+    // [HDXRemote] 설치본: 새 버전이 있으면 서비스에 바로 업데이트를 요청
+    #[cfg(target_os = "windows")]
+    crate::company::check_update_on_launch();
     crate::common::check_software_update();
 }
 

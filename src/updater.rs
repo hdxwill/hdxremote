@@ -72,6 +72,9 @@ fn acquire_mac_update_lock() -> ResultType<MacUpdateLock> {
 
 enum UpdateMsg {
     CheckUpdate,
+    /// [HDXRemote] 메인 창을 실행할 때의 요청 (request_update_now)
+    #[cfg(target_os = "windows")]
+    LaunchCheck,
     Exit,
 }
 
@@ -107,6 +110,25 @@ pub fn manually_check_update() -> ResultType<()> {
     let sender = TX_MSG.lock().unwrap();
     sender.send(UpdateMsg::CheckUpdate)?;
     Ok(())
+}
+
+/// [HDXRemote] 메인 창이 새 버전을 발견했을 때: 하루 주기를 기다리지 않고 지금 업데이트.
+/// 접속 중이거나, 자동 업데이트가 꺼져 있거나, 10분 안에 이미 요청했으면 false.
+#[cfg(target_os = "windows")]
+pub fn request_update_now() -> bool {
+    static LAST: Mutex<Option<Instant>> = Mutex::new(None);
+    if !config::Config::get_bool_option(keys::OPTION_ALLOW_AUTO_UPDATE) || !has_no_active_conns() {
+        return false;
+    }
+    let mut last = LAST.lock().unwrap();
+    if last.map_or(false, |t| t.elapsed() < MIN_INTERVAL) {
+        return false;
+    }
+    if TX_MSG.lock().unwrap().send(UpdateMsg::LaunchCheck).is_err() {
+        return false;
+    }
+    *last = Some(Instant::now());
+    true
 }
 
 #[allow(dead_code)]
@@ -175,6 +197,20 @@ fn start_auto_update_check_(rx_msg: Receiver<UpdateMsg>) {
                 }
                 if let Err(e) = check_update(matches!(recv_res, Ok(UpdateMsg::CheckUpdate))) {
                     log::error!("Error checking for updates: {}", e);
+                    check_interval = RETRY_INTERVAL;
+                } else {
+                    last_check_time = Instant::now();
+                    check_interval = DUR_ONE_DAY;
+                }
+            }
+            // [HDXRemote] 시작 직후의 확인이 방금 업데이트를 시작했으면(1분 안) 겹치지 않게 건너뜀
+            #[cfg(target_os = "windows")]
+            Ok(UpdateMsg::LaunchCheck) => {
+                if last_check_time.elapsed() < Duration::from_secs(60) {
+                    continue;
+                }
+                if let Err(e) = check_update(false) {
+                    log::error!("Error updating on launch: {}", e);
                     check_interval = RETRY_INTERVAL;
                 } else {
                     last_check_time = Instant::now();

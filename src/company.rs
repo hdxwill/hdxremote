@@ -24,7 +24,7 @@ const QUICK_SUPPORT_MARK: &str = "_qs";
 // 배포: hdx/make-update-release.py 가 서명 파일과 latest.json 을 만들어 릴리스에 올린다.
 /// HDXRemote 자체 버전. 업데이트 비교에 쓴다 (crate::VERSION 1.5.4 는 피어 호환성 판단용이라 건드리지 않음).
 /// 릴리스 태그 = UPDATE_TAG_PREFIX + HDX_VERSION. 새로 배포할 때마다 올린다.
-pub const HDX_VERSION: &str = "1.0.6";
+pub const HDX_VERSION: &str = "1.0.7";
 pub const UPDATE_REPO_OWNER: &str = "hdxwill";
 pub const UPDATE_REPO_NAME: &str = "hdxremote";
 pub const UPDATE_TAG_PREFIX: &str = "hdxremote-";
@@ -53,6 +53,39 @@ pub async fn fetch_latest_release_bytes() -> hbb_common::ResultType<hbb_common::
         hbb_common::bail!("HDXRemote update check failed with HTTP status: {status}");
     }
     Ok(resp.bytes().await?)
+}
+
+/// 메인 창을 실행할 때: 새 버전이 있으면 서비스(--server)에 바로 업데이트하도록 요청한다.
+/// 내려받기·서명 검증·설치는 기존 자동 업데이트(updater.rs)가 그대로 맡고, 접속 중이면 서비스가 거절한다.
+/// 설치본에서만 동작 (QS·설치 안 한 실행은 제외).
+#[cfg(target_os = "windows")]
+pub fn check_update_on_launch() {
+    if is_quick_support() || !crate::platform::is_cur_exe_the_installed() {
+        return;
+    }
+    std::thread::spawn(|| {
+        if let Err(e) = crate::common::do_check_software_update() {
+            hbb_common::log::error!("Update check on launch failed: {}", e);
+            return;
+        }
+        let url = crate::common::SOFTWARE_UPDATE_URL.lock().unwrap().clone();
+        if url.is_empty() {
+            return;
+        }
+        match crate::ipc::hdx_request_update() {
+            Ok(true) => {
+                let version = url.rsplit(UPDATE_TAG_PREFIX).next().unwrap_or_default();
+                let msg = serde_json::json!({"name": "hdx_updating", "version": version});
+                #[cfg(feature = "flutter")]
+                let _ = crate::flutter::push_global_event(
+                    crate::flutter::APP_TYPE_MAIN,
+                    msg.to_string(),
+                );
+            }
+            Ok(false) => hbb_common::log::info!("Update postponed by the service"),
+            Err(e) => hbb_common::log::error!("Update request failed: {}", e),
+        }
+    });
 }
 
 pub fn apply() {

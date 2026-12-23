@@ -400,6 +400,9 @@ pub enum Data {
     ClipboardNonFile(Option<(String, Vec<ClipboardNonFile>)>),
     PrivacyModeState((i32, PrivacyModeState, String)),
     TestRendezvousServer,
+    /// [HDXRemote] 메인 창 → 서비스: 지금 업데이트. 응답 Some(true) = 시작함, Some(false) = 접속 중 등으로 미룸
+    #[cfg(windows)]
+    HdxUpdateNow(Option<bool>),
     Deployed,
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     Keyboard(DataKeyboard),
@@ -1201,6 +1204,12 @@ async fn handle(data: Data, stream: &mut Connection) {
         }
         Data::TestRendezvousServer => {
             crate::test_rendezvous_server();
+        }
+        // [HDXRemote]
+        #[cfg(windows)]
+        Data::HdxUpdateNow(None) => {
+            let accepted = crate::updater::request_update_now();
+            allow_err!(stream.send(&Data::HdxUpdateNow(Some(accepted))).await);
         }
         Data::Deployed => {
             crate::rendezvous_mediator::NEEDS_DEPLOY.store(false, Ordering::SeqCst);
@@ -2264,6 +2273,18 @@ pub fn get_proxy_status() -> bool {
 #[tokio::main(flavor = "current_thread")]
 pub async fn test_rendezvous_server() -> ResultType<()> {
     set_data_async(&Data::TestRendezvousServer).await
+}
+
+/// [HDXRemote] 서비스에 지금 업데이트를 요청한다. true = 서비스가 시작함
+#[cfg(windows)]
+#[tokio::main(flavor = "current_thread")]
+pub async fn hdx_request_update() -> ResultType<bool> {
+    let mut c = connect(3_000, "").await?;
+    c.send(&Data::HdxUpdateNow(None)).await?;
+    match c.next_timeout(3_000).await? {
+        Some(Data::HdxUpdateNow(Some(accepted))) => Ok(accepted),
+        _ => bail!("No reply from the service"),
+    }
 }
 
 #[tokio::main(flavor = "current_thread")]

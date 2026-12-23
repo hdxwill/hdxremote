@@ -127,10 +127,12 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
         );
       });
     }
-    // [HDXRemote] 원격 창은 처음부터 전체화면 (창 위치 복원 뒤에 적용). 상단 도구 막대에서 해제 가능
-    Future.delayed(const Duration(milliseconds: 500), () {
-      stateGlobal.setFullscreen(true);
-    });
+    // [원본 시도, 2026-12-08] 원격 창은 처음부터 전체화면 — 원복 시 아래 주석 해제
+    // (+ common.dart restoreWindowPosition 의 hdxNormalizeRemoteWindow 호출 주석 처리)
+    // Future.delayed(const Duration(milliseconds: 500), () {
+    //   stateGlobal.setFullscreen(true);
+    // });
+    // [HDXRemote] 2026-12-23: 항상 보통 창으로 연다 (common.dart hdxNormalizeRemoteWindow)
   }
 
   @override
