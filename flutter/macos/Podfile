@@ -36,5 +36,12 @@ end
 post_install do |installer|
   installer.pods_project.targets.each do |target|
     flutter_additional_macos_build_settings(target)
+    # [HDXRemote] Xcode 27 은 macOS 12 미만을 대상으로 한 Pod 를 거부함 → 낮은 값만 12.3 으로 올림
+    target.build_configurations.each do |config|
+      v = config.build_settings['MACOSX_DEPLOYMENT_TARGET']
+      if v.nil? || Gem::Version.new(v) < Gem::Version.new('12.3')
+        config.build_settings['MACOSX_DEPLOYMENT_TARGET'] = '12.3'
+      end
+    end
   end
 end
