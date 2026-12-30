@@ -1,0 +1,121 @@
+# [HDXRemote] 맥용(Apple Silicon) 시험판 빌드. flutter-build.yml 의 build-for-macOS(aarch64)를 줄인 것.
+# 서명 인증서가 없어 ad-hoc 서명만 한다. 결과는 아티팩트로만 남기고 릴리스에는 올리지 않는다.
+name: HDXRemote macOS
+
+on:
+  push:
+    branches: [macos]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hdx-macos
+  cancel-in-progress: true
+
+env:
+  # flutter-build.yml 과 같은 값
+  RUST_VERSION: "1.81"
+  FLUTTER_VERSION: "3.44.9"
+  VCPKG_COMMIT_ID: "9e593bb18ea69cc5095e012465dcd675a822ed0d"
+  MACOSX_DEPLOYMENT_TARGET: "12.3"
+
+jobs:
+  bridge:
+    uses: ./.github/workflows/bridge.yml
+
+  build:
+    needs: [bridge]
+    runs-on: macos-26
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+          submodules: recursive
+
+      - name: Install build tools
+        run: |
+          brew install llvm create-dmg gnu-sed
+          command -v pkg-config || brew install pkg-config
+          # NASM 3.x(brew)은 aom 등과 맞지 않아 원본처럼 2.16 을 쓴다
+          curl -fsSLO https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/macosx/nasm-2.16.03-macosx.zip
+          echo "0d29bcd8a5fc617333f4549c7c1f93d1866a4a0915c40359e0a8585bb1a5aa75  nasm-2.16.03-macosx.zip" | shasum -a 256 -c -
+          unzip -q nasm-2.16.03-macosx.zip
+          sudo cp nasm-2.16.03/nasm /usr/local/bin/nasm
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+
+      - name: Prepare Flutter and sources
+        run: |
+          flutter config --no-enable-swift-package-manager
+          # https://github.com/flutter/flutter/issues/133533
+          (cd "$(dirname "$(which flutter)")" && sed -i -e 's/_setFramesEnabledState(false);/\/\/_setFramesEnabledState(false);/g' ../packages/flutter/lib/src/scheduler/binding.dart)
+          export PATH="$(brew --prefix gnu-sed)/libexec/gnubin:$PATH"
+          bash .github/patches/apply_flutter_3.44_source_patches.sh
+          cd flutter && flutter pub get --enforce-lockfile
+
+      - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          targets: aarch64-apple-darwin
+          components: rustfmt
+
+      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+        with:
+          prefix-key: hdx-macos
+
+      - name: Restore bridge files
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: bridge-artifact-flutter-3.44
+          path: ./
+
+      - uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2 # v11
+        with:
+          vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
+          doNotCache: true
+
+      - name: Cache vcpkg packages
+        uses: actions/cache@6f8efc29b200d32929f49075959781ed54ec270c # v3
+        with:
+          path: vcpkg-bin
+          key: hdx-vcpkg-${{ env.VCPKG_COMMIT_ID }}-${{ hashFiles('vcpkg.json', 'res/vcpkg/**') }}
+
+      - name: Install vcpkg packages
+        run: |
+          mkdir -p vcpkg-bin
+          export VCPKG_BINARY_SOURCES="clear;files,$PWD/vcpkg-bin,readwrite"
+          "$VCPKG_ROOT/vcpkg" install --x-install-root="$VCPKG_ROOT/installed"
+
+      - name: Build
+        run: |
+          V="$MACOSX_DEPLOYMENT_TARGET"
+          sed -i -e "s/MACOSX_DEPLOYMENT_TARGET\=[0-9]*.[0-9]*/MACOSX_DEPLOYMENT_TARGET=$V/" build.py
+          sed -i -e "s/platform :osx, '.*'/platform :osx, '$V'/" flutter/macos/Podfile
+          sed -i -e "s/MACOSX_DEPLOYMENT_TARGET = [0-9]*.[0-9]*;/MACOSX_DEPLOYMENT_TARGET = $V;/" flutter/macos/Runner.xcodeproj/project.pbxproj
+          python3 ./build.py --flutter --hwcodec --unix-file-copy-paste --screencapturekit
+
+      - name: Ad-hoc sign and package
+        run: |
+          APP=flutter/build/macos/Build/Products/Release/HDXRemote.app
+          # service 를 넣은 뒤라 다시 서명해야 실행된다. hardened runtime 은 ad-hoc 서명과 함께 쓰면 프레임워크를 못 읽어 쓰지 않는다
+          codesign --force --deep --sign - "$APP"
+          codesign --force --sign - --entitlements flutter/macos/Runner/Release.entitlements "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          plutil -p "$APP/Contents/Info.plist"
+          lipo -archs "$APP/Contents/MacOS/HDXRemote"
+          VER=$(sed -n 's/^pub const HDX_VERSION: &str = "\(.*\)";/\1/p' src/company.rs)
+          sed -i -e 's/MAXIMUM_UNMOUNTING_ATTEMPTS=3/MAXIMUM_UNMOUNTING_ATTEMPTS=7/' "$(readlink -f "$(command -v create-dmg)")"
+          create-dmg --volname HDXRemote --icon HDXRemote.app 200 190 --hide-extension HDXRemote.app --window-size 800 400 --app-drop-link 600 185 "HDXRemote-mac-test-$VER-arm64.dmg" "$APP"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: hdxremote-macos-arm64
+          path: HDXRemote-mac-test-*.dmg
+          if-no-files-found: error
+          retention-days: 30

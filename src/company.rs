@@ -95,7 +95,13 @@ pub fn apply() {
     // 사용자가 바꿀 수 없는 설정 (keys.rs 분류에 따라 display/local/settings/builtin 으로 들어감)
     // (json! 매크로는 `keys::X` 경로를 키로 못 쓰므로 Map 으로 구성)
     // [HDXRemote] 자동 업데이트: 우리 GitHub 릴리스(서명 검증)로만. QS 는 매번 새로 받으므로 끔
-    let update = if is_quick_support() { "N" } else { "Y" };
+    // [원본] let update = if is_quick_support() { "N" } else { "Y" };
+    // [HDXRemote] 맥용은 릴리스에 업데이트 파일이 없으므로 끔 (직접 받아 설치)
+    let update = if is_quick_support() || cfg!(target_os = "macos") {
+        "N"
+    } else {
+        "Y"
+    };
     let overwrite: serde_json::Map<String, serde_json::Value> = [
         (keys::OPTION_CUSTOM_RENDEZVOUS_SERVER, RENDEZVOUS_SERVER),
         (keys::OPTION_RELAY_SERVER, RELAY_SERVER),
@@ -156,6 +162,13 @@ pub fn apply() {
             .unwrap()
             .insert("conn-type".to_owned(), "incoming".to_owned());
     }
+    // [HDXRemote] 맥용은 접속하는 쪽 전용 (2026-12-30). 맥으로 들어오는 접속은 화면 기록·손쉬운 사용 권한과
+    // 백그라운드 서비스 시험이 끝난 뒤 이 블록을 지워서 연다
+    #[cfg(target_os = "macos")]
+    config::HARD_SETTINGS
+        .write()
+        .unwrap()
+        .insert("conn-type".to_owned(), "outgoing".to_owned());
 }
 
 /// 우리 hbbs(OSS 1.1.16)가 로그인 토큰·키 교환을 지원하는가. OSS 는 미지원.

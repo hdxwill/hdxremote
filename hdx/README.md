@@ -45,6 +45,7 @@ HDXRemote 는 RustDesk 공식 제품이 아닙니다.
 | 2026-12-08 | `flutter/windows/runner/Runner.rc` | 회사·제품명 (원본 줄은 주석으로 보존, 저작권 표기 유지) |
 | 2026-12-08 | `res/icon.ico`, `res/tray-icon.ico`, `flutter/windows/runner/resources/app_icon.ico`, `flutter/assets/icon.png` | HDXWILL 아이콘 (원본 `hdx/hdx-icon-src.ico`) |
 | 2026-12-08 | `flutter/pubspec.lock` | `flutter pub get` 이 바꾼 따옴표 표기 |
+| 2026-12-30 | `flutter/macos/**`, `build.py`, `src/company.rs`, `.github/workflows/hdx-macos.yml` | 맥용(Apple Silicon) 시험판: 이름·아이콘·번들 ID, 접속하는 쪽 전용, 자동 업데이트 끔. `macos` 브랜치에 푸시하면 GitHub Actions 가 빌드 |
 | 2026-12-08 | `hdx/` (신규) | 이 안내, 빌드 스크립트, 아이콘 원본 |
 
 서버는 수정하지 않은 [rustdesk-server](https://github.com/rustdesk/rustdesk-server) (AGPL-3.0) 와
